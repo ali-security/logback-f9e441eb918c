@@ -23,9 +23,17 @@ import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.classic.spi.LoggerContextVO;
 import ch.qos.logback.classic.spi.ThrowableProxy;
 import ch.qos.logback.core.CoreConstants;
+import ch.qos.logback.core.boolex.EvaluationException;
 import ch.qos.logback.core.boolex.JaninoEventEvaluatorBase;
 import ch.qos.logback.core.boolex.Matcher;
 
+/**
+ * Janino-based event evaluation allows arbitrary Java code found in a configuration
+ * file to be compiled and executed. It is therefore disabled: this evaluator never
+ * starts and never compiles nor executes its expression.
+ *
+ * @see <a href="https://nvd.nist.gov/vuln/detail/CVE-2024-12798">CVE-2024-12798</a>
+ */
 public class JaninoEventEvaluator extends JaninoEventEvaluatorBase<ILoggingEvent> {
 
     public final static String IMPORT_LEVEL = "import ch.qos.logback.classic.Level;\r\n";
@@ -68,6 +76,25 @@ public class JaninoEventEvaluator extends JaninoEventEvaluatorBase<ILoggingEvent
         DEFAULT_PARAM_TYPE_LIST.add(Map.class);
         DEFAULT_PARAM_TYPE_LIST.add(IThrowableProxy.class);
         DEFAULT_PARAM_TYPE_LIST.add(Throwable.class);
+    }
+
+    /**
+     * The expression is neither compiled nor executed (CVE-2024-12798), whatever
+     * the version of logback-core in use. The evaluator remains in stopped state.
+     */
+    @Override
+    public void start() {
+        addError("Janino-based event evaluation is disabled for security reasons (CVE-2024-12798). "
+                + "Use standard logback filters instead.");
+    }
+
+    /**
+     * As this evaluator never starts, its expression is never executed and
+     * <code>false</code> is always returned.
+     */
+    @Override
+    public boolean evaluate(ILoggingEvent event) throws EvaluationException {
+        return false;
     }
 
     protected String getDecoratedExpression() {
